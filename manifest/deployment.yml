@@ -1,0 +1,21 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment-devops
+  namespace: nginx
+spec:
+  replicas: 3 # You can change the number of replicas as needed
+  selector:
+    matchLabels:
+      app: nginx  # This label should match the selector in the Service
+  template:
+    metadata:
+      labels:
+        app: nginx  # This label should match the selector in the Service
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:latest  # You can specify a different version if needed
+        ports:
+        - containerPort: 80  # This should match the targetPort in the Service
+
