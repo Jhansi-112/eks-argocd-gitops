@@ -1,23 +1,25 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: petapp-deployment-devops
-  namespace: petapp
+  name: petapp-backend
+  labels:
+    app: petapp-backend
 spec:
-  replicas: 3 # You can change the number of replicas as needed
+  replicas: 3
   selector:
     matchLabels:
-      app: petapp  # This label should match the selector in the Service
+      app: petapp-backend
   template:
     metadata:
       labels:
-        app: petapp  # This label should match the selector in the Service
+        app: petapp-backend
     spec:
       containers:
-      - name: petapp
-        image: ankit1111/python-backedn:v1
-        #image: ankit1111/petapp:cb830132089657f688406ebd70f4cc290a00b8be
- # You can specify a different version if needed
-        ports:
-        - containerPort: 8080  # This should match the targetPort in the Service
-
+        - name: petapp-backend
+          image: jhansi977/petapp-backend:v1
+          ports:
+            - containerPort: 8080
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
