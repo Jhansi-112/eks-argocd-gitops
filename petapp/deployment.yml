@@ -18,7 +18,7 @@ spec:
         - name: petapp-backend
           image: jhansi977/petapp-backend:v1
           ports:
-            - containerPort: 8080
+            - containerPort: 5000
           resources:
             requests:
               cpu: 50m
