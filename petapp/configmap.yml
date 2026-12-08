@@ -1,0 +1,6 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: petapp-config
+data:
+  APP_MODE: "prune-test"
