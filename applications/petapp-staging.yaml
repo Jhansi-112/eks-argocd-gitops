@@ -1,0 +1,20 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: petapp-staging
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Jhansi-112/eks-argocd-gitops.git
+    targetRevision: main
+    path: kustomize/petapp/overlays/staging
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: petapp-staging
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true

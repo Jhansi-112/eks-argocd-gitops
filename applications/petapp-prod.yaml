@@ -1,0 +1,17 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: petapp-prod
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Jhansi-112/eks-argocd-gitops.git
+    targetRevision: main
+    path: kustomize/petapp/overlays/prod
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: petapp-prod
+  syncPolicy:
+    syncOptions:
+      - CreateNamespace=true
