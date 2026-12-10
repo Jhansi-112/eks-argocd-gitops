@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: petapp-backend
+  labels:
+    app: petapp-backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: petapp-backend
+  template:
+    metadata:
+      labels:
+        app: petapp-backend
+    spec:
+      containers:
+        - name: petapp-backend
+          image: jhansi977/petapp-backend:v1
+          ports:
+            - containerPort: 5000
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
