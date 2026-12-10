@@ -8,4 +8,4 @@ replicas:
     count: 3
 images:
   - name: jhansi977/petapp-backend
-    newTag: v1
+    newTag: v2
