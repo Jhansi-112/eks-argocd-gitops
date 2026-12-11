@@ -1,0 +1,25 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: petapp-bluegreen
+spec:
+  replicas: 3
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: petapp-bluegreen
+  template:
+    metadata:
+      labels:
+        app: petapp-bluegreen
+    spec:
+      containers:
+        - name: petapp-backend
+          image: jhansi977/petapp-backend:v1
+          ports:
+            - containerPort: 5000
+  strategy:
+    blueGreen:
+      activeService: petapp-bluegreen-active
+      previewService: petapp-bluegreen-preview
+      autoPromotionEnabled: false
