@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: petapp-backend
-          image: jhansi977/petapp-backend:v3
+          image: jhansi977/petapp-backend:v2
           ports:
             - containerPort: 5000
   strategy:
