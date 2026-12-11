@@ -60,12 +60,17 @@ Install Argo Rollouts (controller):
 
 Result: 2 controller pods 1/1 Running, CRD rollouts.argoproj.io present.
 
-Install the plugin without sudo:
+Install the plugin (the file was downloaded to /tmp):
 
     curl -LO https://github.com/argoproj/argo-rollouts/releases/latest/download/kubectl-argo-rollouts-linux-amd64
     chmod +x kubectl-argo-rollouts-linux-amd64
+    sudo mv kubectl-argo-rollouts-linux-amd64 /usr/local/bin/kubectl-argo-rollouts
+
+The sudo step failed (I do not remember my WSL password, see error 2). So I moved it to a folder that needs no sudo:
+
     mkdir -p ~/.local/bin
-    mv kubectl-argo-rollouts-linux-amd64 ~/.local/bin/kubectl-argo-rollouts
+    mv /tmp/kubectl-argo-rollouts-linux-amd64 ~/.local/bin/kubectl-argo-rollouts
+    chmod +x ~/.local/bin/kubectl-argo-rollouts
     export PATH=$HOME/.local/bin:$PATH
     echo 'export PATH=$HOME/.local/bin:$PATH' >> ~/.bashrc
     kubectl argo rollouts version
@@ -236,4 +241,4 @@ Result: clusters [], load balancers [], instances [].
 
 ## 10. Screenshots (in screenshots/)
 
-Add the file names of my real screenshots here.
+Screenshots are saved on my computer. I will add them when I build my portfolio.
