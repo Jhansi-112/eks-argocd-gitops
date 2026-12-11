@@ -1,4 +1,4 @@
-# Project 11: GitOps on AWS EKS with Argo CD
+# GitOps on AWS EKS with Argo CD
 
 **By:** Jhansi (GitHub: Jhansi-112)
 **Repository:** https://github.com/Jhansi-112/eks-argocd-gitops
