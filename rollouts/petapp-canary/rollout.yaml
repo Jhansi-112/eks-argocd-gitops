@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: petapp-canary
+spec:
+  replicas: 5
+  revisionHistoryLimit: 2
+  selector:
+    matchLabels:
+      app: petapp-canary
+  template:
+    metadata:
+      labels:
+        app: petapp-canary
+    spec:
+      containers:
+        - name: petapp-backend
+          image: jhansi977/petapp-backend:v1
+          ports:
+            - containerPort: 5000
+  strategy:
+    canary:
+      steps:
+        - setWeight: 20
+        - pause: {}
+        - setWeight: 60
+        - pause:
+            duration: 30s
