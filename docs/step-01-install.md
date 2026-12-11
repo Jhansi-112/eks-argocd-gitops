@@ -110,7 +110,7 @@ kubectl delete secret argocd-initial-admin-secret -n argocd
 ### Error 1: Existing cluster found
 - **Symptom:** `eksctl get cluster` showed an older cluster, `eks-gitops-cluster`.
 - **Cause:** It was left over from earlier practice and kept costing money.
-- **Action:** (write what you did: deleted or kept)
+- **Action:** Deleted the old cluster so it would stop costing money.
 
 ### Error 2: Cluster creation failed after 25 minutes
 - **Symptom:** eksctl kept printing `waiting for CloudFormation stack ...nodegroup-ng-argocd`, then failed with `exceeded max wait time for StackCreateComplete waiter`.
