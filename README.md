@@ -1282,3 +1282,7 @@ aws ec2 describe-instances --region ap-south-1 --filters Name=instance-state-nam
 - Sealed Secrets or External Secrets
 - Analysis steps in Argo Rollouts (metrics check before promote)
 - Slack notifications for `OutOfSync` and `Degraded`
+
+---
+
+Author: Jhansi Bukke · DevOps / SRE · [GitHub](https://github.com/Jhansi-112)
