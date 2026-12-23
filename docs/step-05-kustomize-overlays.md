@@ -1,10 +1,10 @@
 # Step 5: Kustomize overlays for dev, staging and prod
 
-[← Back to README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
+[← README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
 
-**Goal:** One base, three environments. Same app, different replicas and namespaces.
+> **Goal:** One base, three environments. Same app, different replicas and namespaces.
 
-## What I did (workflow)
+## What I did
 
 1. Look at the trainer's `base/` and `overlays/`. They are for a different app (Caddy), so I build my own.
 2. Create `kustomize/petapp/base` and overlays `dev` (1 replica), `staging` (2) and `prod` (3).
@@ -74,7 +74,7 @@ git push
 
 ## Screenshots
 
-> **How to read the screenshots:** 🟧 orange box = command, 🟥 red box = error, 🟩 green box = good result. Private text (email, account number, ticket keys) is blurred.
+🟧 orange box = command · 🟥 red box = error · 🟩 green box = good result. Private text is blurred.
 
 ![`kubectl kustomize` preview: namespace, replicas, type and image per environment.](../screenshots/step-05/01-kustomize-preview.png)
 
@@ -107,6 +107,6 @@ git push
 
 ## Result
 
-Three environments from one base. Prod needs a human to press Sync.
+✅ Three environments from one base. Prod needs a human to press Sync.
 
 **Next:** [Step 6](step-06-kustomize-overlays.md)

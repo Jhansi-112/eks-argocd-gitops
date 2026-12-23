@@ -1,10 +1,10 @@
 # Step 7: Promote an image with Pull Requests
 
-[← Back to README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
+[← README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
 
-**Goal:** Release v2 the GitOps way: dev first, then staging, then prod. Every move is a Pull Request.
+> **Goal:** Release v2 the GitOps way: dev first, then staging, then prod. Every move is a Pull Request.
 
-## What I did (workflow)
+## What I did
 
 1. Build image v2. The app source was not on my laptop, so I read it from the v1 image with `docker inspect` and `docker run`, then built v2 `FROM` v1.
 2. Test v2 locally, push it to Docker Hub, add `app/` to Git.
@@ -80,7 +80,7 @@ kubectl get applications -n argocd
 
 ## Screenshots
 
-> **How to read the screenshots:** 🟧 orange box = command, 🟥 red box = error, 🟩 green box = good result. Private text (email, account number, ticket keys) is blurred.
+🟧 orange box = command · 🟥 red box = error · 🟩 green box = good result. Private text is blurred.
 
 ![Reading the v1 app source from the image.](../screenshots/step-07/01-read-app-source-from-image.png)
 
@@ -121,6 +121,6 @@ kubectl get applications -n argocd
 
 ## Result
 
-v1 to v2 went dev, then staging, then prod, each with a reviewed PR. Git history shows who changed what and when.
+✅ v1 to v2 went dev, then staging, then prod, each with a reviewed PR. Git history shows who changed what and when.
 
 **Next:** [Step 8](step-08-image-promotion.md)

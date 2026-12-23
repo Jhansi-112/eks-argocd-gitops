@@ -2,6 +2,8 @@
 
 [← Back to README](../README.md)
 
+![Architecture](images/architecture.png)
+
 ## 1. The idea in one line
 
 **Git is the only place where I change things. Argo CD inside the cluster pulls from Git and makes the cluster match.** Nobody runs `kubectl apply` for the app after the first setup.
@@ -90,6 +92,8 @@ Sync settings used in this project:
 
 ## 6. Environments from one base (Kustomize and ApplicationSet)
 
+![Environments](images/environments.png)
+
 ```mermaid
 flowchart TB
     BASE["kustomize/petapp/base<br>Deployment + Service"] --> D["overlay dev<br>1 replica, namespace petapp-dev"]
@@ -104,6 +108,8 @@ flowchart TB
 ```
 
 ## 7. Image promotion (Step 7)
+
+![Release flow](images/promotion-flow.png)
 
 ```mermaid
 sequenceDiagram
@@ -123,7 +129,11 @@ sequenceDiagram
     A->>A: prod rolling update to v2
 ```
 
-## 8. Canary (Step 8, Part B and C)
+## 8. Canary and blue/green (Step 8)
+
+![Rollouts](images/rollouts.png)
+
+### Canary
 
 ```mermaid
 flowchart LR

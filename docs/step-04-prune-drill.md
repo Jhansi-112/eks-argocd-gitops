@@ -1,10 +1,10 @@
 # Step 4: Prune drill
 
-[← Back to README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
+[← README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
 
-**Goal:** Show what `prune` does: when a file is removed from Git, should Argo CD also delete the object in the cluster?
+> **Goal:** Show what `prune` does: when a file is removed from Git, should Argo CD also delete the object in the cluster?
 
-## What I did (workflow)
+## What I did
 
 1. Add a ConfigMap `petapp-config` in Git. Argo CD creates it.
 2. With `prune: false`, remove the file from Git. The ConfigMap stays in the cluster and the app is `OutOfSync`.
@@ -52,7 +52,7 @@ git push
 
 ## Screenshots
 
-> **How to read the screenshots:** 🟧 orange box = command, 🟥 red box = error, 🟩 green box = good result. Private text (email, account number, ticket keys) is blurred.
+🟧 orange box = command · 🟥 red box = error · 🟩 green box = good result. Private text is blurred.
 
 ![New cluster: password change, delete initial secret, apply the Application, app answers.](../screenshots/step-04/01-rebuild-login-and-redeploy.png)
 
@@ -91,6 +91,6 @@ git push
 
 ## Result
 
-With prune OFF, deleted files stay in the cluster. With prune ON, the cluster follows Git completely.
+✅ With prune OFF, deleted files stay in the cluster. With prune ON, the cluster follows Git completely.
 
 **Next:** [Step 5](step-05-prune-drill.md)

@@ -1,10 +1,10 @@
 # Step 3: Drift drill and self-heal
 
-[← Back to README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
+[← README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
 
-**Goal:** Show that Git is the source of truth: change the cluster by hand (drift), see Argo CD report it, then turn on self-heal.
+> **Goal:** Show that Git is the source of truth: change the cluster by hand (drift), see Argo CD report it, then turn on self-heal.
 
-## What I did (workflow)
+## What I did
 
 1. Scale the deployment from 3 to 5 with `kubectl` (a manual change).
 2. Argo CD shows `OutOfSync`. Use `argocd app diff` to see exactly what is different.
@@ -46,7 +46,7 @@ kubectl get deploy petapp-backend -n petapp
 
 ## Screenshots
 
-> **How to read the screenshots:** 🟧 orange box = command, 🟥 red box = error, 🟩 green box = good result. Private text (email, account number, ticket keys) is blurred.
+🟧 orange box = command · 🟥 red box = error · 🟩 green box = good result. Private text is blurred.
 
 ![First scale command with a typo in `--replicas`. Kubernetes rejects it.](../screenshots/step-03/01-scale-and-replicas-typo.png)
 
@@ -79,6 +79,6 @@ kubectl get deploy petapp-backend -n petapp
 
 ## Result
 
-Manual change is detected. With self-heal ON, the cluster goes back to what Git says. Git wins.
+✅ Manual change is detected. With self-heal ON, the cluster goes back to what Git says. Git wins.
 
 **Next:** [Step 4](step-04-drift-drill.md)

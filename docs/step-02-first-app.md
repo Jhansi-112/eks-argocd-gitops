@@ -1,10 +1,10 @@
 # Step 2: Deploy my first app from Git (petapp)
 
-[← Back to README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
+[← README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
 
-**Goal:** Deploy a small Flask app (`petapp-backend`) only from Git, using an Argo CD Application.
+> **Goal:** Deploy a small Flask app (`petapp-backend`) only from Git, using an Argo CD Application.
 
-## What I did (workflow)
+## What I did
 
 1. Push the trainer's image to my own Docker Hub: `jhansi977/petapp-backend:v1`.
 2. Write `petapp/deployment.yml` (3 replicas) and `petapp/service.yml` (type LoadBalancer).
@@ -78,7 +78,7 @@ git push
 
 ## Screenshots
 
-> **How to read the screenshots:** 🟧 orange box = command, 🟥 red box = error, 🟩 green box = good result. Private text (email, account number, ticket keys) is blurred.
+🟧 orange box = command · 🟥 red box = error · 🟩 green box = good result. Private text is blurred.
 
 ![Docker tag and push to my Docker Hub. The `lost connection to pod` line is the port-forward drop.](../screenshots/step-02/01-docker-login-tag-and-lost-connection.png)
 
@@ -107,6 +107,6 @@ git push
 
 ## Result
 
-The app answers `Hello from Backend API` through the AWS load balancer. Everything came from Git.
+✅ The app answers `Hello from Backend API` through the AWS load balancer. Everything came from Git.
 
 **Next:** [Step 3](step-03-first-app.md)

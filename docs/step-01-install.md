@@ -1,10 +1,10 @@
 # Step 1: Create the EKS cluster and install Argo CD
 
-[← Back to README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
+[← README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
 
-**Goal:** Build a real Kubernetes cluster on AWS EKS with `eksctl`, then install Argo CD with Helm.
+> **Goal:** Build a real Kubernetes cluster on AWS EKS with `eksctl`, then install Argo CD with Helm.
 
-## What I did (workflow)
+## What I did
 
 1. Write the cluster file `cluster/eksctl-cluster.yaml` (ap-south-1, Kubernetes 1.36, 2 worker nodes).
 2. Create the cluster with `eksctl`. First try failed because of the instance type. I found the reason in AWS and fixed it.
@@ -63,7 +63,7 @@ kubectl delete secret argocd-initial-admin-secret -n argocd
 
 ## Screenshots
 
-> **How to read the screenshots:** 🟧 orange box = command, 🟥 red box = error, 🟩 green box = good result. Private text (email, account number, ticket keys) is blurred.
+🟧 orange box = command · 🟥 red box = error · 🟩 green box = good result. Private text is blurred.
 
 ![The create command fails after about 25 minutes. The `aws autoscaling` command shows the real reason.](../screenshots/step-01/01-create-cluster-failed-free-tier.png)
 
@@ -96,6 +96,6 @@ kubectl delete secret argocd-initial-admin-secret -n argocd
 
 ## Result
 
-2 worker nodes `Ready`, Argo CD running, admin password changed, initial secret deleted.
+✅ 2 worker nodes `Ready`, Argo CD running, admin password changed, initial secret deleted.
 
 **Next:** [Step 2](step-02-install.md)

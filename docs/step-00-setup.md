@@ -1,10 +1,10 @@
 # Step 0: Setup
 
-[← Back to README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
+[← README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
 
-**Goal:** Get a clean laptop ready (WSL Ubuntu) and put the starting code in my own GitHub repo.
+> **Goal:** Get a clean laptop ready (WSL Ubuntu) and put the starting code in my own GitHub repo.
 
-## What I did (workflow)
+## What I did
 
 1. Install and check the tools: Git, AWS CLI, kubectl, eksctl, Helm, Argo CD CLI.
 2. Connect the AWS CLI to my AWS account with an IAM user.
@@ -46,7 +46,7 @@ git push -u origin main
 
 ## Screenshots
 
-> **How to read the screenshots:** 🟧 orange box = command, 🟥 red box = error, 🟩 green box = good result. Private text (email, account number, ticket keys) is blurred.
+🟧 orange box = command · 🟥 red box = error · 🟩 green box = good result. Private text is blurred.
 
 ![Installing the tools. The two highlighted AWS CLI messages are the errors I fixed (see below).](../screenshots/step-00/01-install-tools-and-aws-cli-errors.png)
 
@@ -69,6 +69,6 @@ git push -u origin main
 
 ## Result
 
-Tools ready, AWS login works, my own repo `eks-argocd-gitops` is on GitHub (branch `main`).
+✅ Tools ready, AWS login works, my own repo `eks-argocd-gitops` is on GitHub (branch `main`).
 
 **Next:** [Step 1](step-01-setup.md)

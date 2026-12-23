@@ -1,10 +1,10 @@
 # Step 8: Canary and blue/green with Argo Rollouts
 
-[← Back to README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
+[← README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
 
-**Goal:** Safer releases than a plain rolling update: canary (a small part of traffic first) and blue/green (a full copy, switch when ready). Includes a bad release that I stopped.
+> **Goal:** Safer releases than a plain rolling update: canary (a small part of traffic first) and blue/green (a full copy, switch when ready). Includes a bad release that I stopped.
 
-## What I did (workflow)
+## What I did
 
 1. Part A: new cluster, Argo CD with Helm, Argo Rollouts controller with Helm, `kubectl argo rollouts` plugin.
 2. Part B: canary. Release v2 with steps `20%`, pause, `60%`, wait 30 s. Check the traffic split. Promote.
@@ -120,7 +120,7 @@ aws ec2 describe-instances --region ap-south-1 --filters Name=instance-state-nam
 
 ## Screenshots
 
-> **How to read the screenshots:** 🟧 orange box = command, 🟥 red box = error, 🟩 green box = good result. Private text (email, account number, ticket keys) is blurred.
+🟧 orange box = command · 🟥 red box = error · 🟩 green box = good result. Private text is blurred.
 
 ![New cluster created (11 Dec).](../screenshots/step-08/01-rebuild-cluster.png)
 
@@ -228,4 +228,4 @@ aws ec2 describe-instances --region ap-south-1 --filters Name=instance-state-nam
 
 ## Result
 
-Canary and blue/green both worked. A bad release was stopped with no user impact and fixed in Git. Cluster and AWS resources were deleted. Cost: zero.
+✅ Canary and blue/green both worked. A bad release was stopped with no user impact and fixed in Git. Cluster and AWS resources were deleted. Cost: zero.

@@ -1,10 +1,10 @@
 # Step 6: One ApplicationSet for all three environments
 
-[← Back to README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
+[← README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
 
-**Goal:** Replace three Application files with one ApplicationSet.
+> **Goal:** Replace three Application files with one ApplicationSet.
 
-## What I did (workflow)
+## What I did
 
 1. Delete the three Step 5 applications with `--cascade` so their resources and AWS load balancers are removed first.
 2. Write `applicationsets/petapp.yaml` with a list generator (dev, staging, prod) and a `templatePatch`: dev and staging auto-sync, prod manual.
@@ -95,7 +95,7 @@ kubectl get applications -n argocd
 
 ## Screenshots
 
-> **How to read the screenshots:** 🟧 orange box = command, 🟥 red box = error, 🟩 green box = good result. Private text (email, account number, ticket keys) is blurred.
+🟧 orange box = command · 🟥 red box = error · 🟩 green box = good result. Private text is blurred.
 
 ![File check and server dry run.](../screenshots/step-06/01-applicationset-dry-run.png)
 
@@ -127,6 +127,6 @@ kubectl get applications -n argocd
 
 ## Result
 
-One file controls all environments. Dev and staging auto-sync. Prod stays manual.
+✅ One file controls all environments. Dev and staging auto-sync. Prod stays manual.
 
 **Next:** [Step 7](step-07-applicationset.md)
