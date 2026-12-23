@@ -1,244 +1,231 @@
-# Step 8: Canary and blue/green with Argo Rollouts (EAG-10)
+# Step 8: Canary and blue/green with Argo Rollouts
+
+[← Back to README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
+
+**Goal:** Safer releases than a plain rolling update: canary (a small part of traffic first) and blue/green (a full copy, switch when ready). Includes a bad release that I stopped.
+
+## What I did (workflow)
+
+1. Part A: new cluster, Argo CD with Helm, Argo Rollouts controller with Helm, `kubectl argo rollouts` plugin.
+2. Part B: canary. Release v2 with steps `20%`, pause, `60%`, wait 30 s. Check the traffic split. Promote.
+3. Part C: release a bad image `v3` (does not exist). Pods fail with `ImagePullBackOff`, but users still get v2. Abort the rollout, then fix Git with `git revert`.
+4. Part D: blue/green. Active Service stays on v1, preview Service shows v2. Test preview, then promote.
+5. Cleanup: delete apps with `--cascade`, delete the cluster, check that AWS has nothing left.
+
+## Commands (in order)
+
+**Part A: install Rollouts**
+
+```bash
+helm install argo-rollouts argo/argo-rollouts -n argo-rollouts --create-namespace
+kubectl get pods -n argo-rollouts
+kubectl get crd | grep rollouts
+```
+
+**Part A: plugin (no sudo needed)**
+
+```bash
+mkdir -p ~/.local/bin
+mv /tmp/kubectl-argo-rollouts-linux-amd64 ~/.local/bin/kubectl-argo-rollouts
+chmod +x ~/.local/bin/kubectl-argo-rollouts
+export PATH=$HOME/.local/bin:$PATH
+echo 'export PATH=$HOME/.local/bin:$PATH' >> ~/.bashrc
+kubectl argo rollouts version
+```
+
+**Canary Rollout (strategy part)**
+
+```yaml
+  strategy:
+    canary:
+      steps:
+        - setWeight: 20
+        - pause: {}
+        - setWeight: 60
+        - pause:
+            duration: 30s
+```
 
-Date: 2026-12-11
-Cluster: eks-argocd-gitops (ap-south-1), rebuilt today, deleted tonight.
+**Part B: add and release canary**
 
-## 1. Theory (plain English)
+```bash
+git add rollouts/petapp-canary applications/petapp-canary.yaml
+git commit -m "add petapp canary rollout, service and Argo CD app"
+git push
+kubectl apply -f applications/petapp-canary.yaml
+kubectl argo rollouts get rollout petapp-canary -n petapp-canary --watch
+# new terminal:
+sed -i 's#petapp-backend:v1#petapp-backend:v2#' rollouts/petapp-canary/rollout.yaml
+git add rollouts/petapp-canary/rollout.yaml
+git commit -m "release petapp v2 to canary rollout"
+git push
+```
 
-- A normal Deployment replaces pods slowly. You cannot pause it or test the new version first.
-- Argo Rollouts adds a new object called Rollout. It works like a Deployment, but with safer release steps.
-- Argo Rollouts has 3 parts: the controller (runs in the cluster), the Rollout CRD, and the kubectl argo rollouts plugin (our remote control).
-- Argo CD still deploys from Git. Argo Rollouts decides HOW the new version goes live.
-- Canary: send a small part of the traffic to the new version first. Without a traffic router, the split is by pod count (1 of 5 pods = about 20%).
-- Blue/green: run the whole new version (green) next to the old one (blue). Users stay on blue. You test green in private. One promote moves all users to green.
-- A paused Rollout shows as Suspended in Argo CD. This is normal.
+**Part B: see the split and promote**
 
-## 2. Files in Git (my own repo, my own names)
+```bash
+URL=$(kubectl get svc petapp-canary -n petapp-canary -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+for i in $(seq 1 20); do curl -s $URL; echo; done | sort | uniq -c
+kubectl argo rollouts promote petapp-canary -n petapp-canary
+```
 
-- rollouts/petapp-canary/rollout.yaml (5 replicas, steps: 20%, pause, 60%, 30s, 100%)
-- rollouts/petapp-canary/service.yaml (LoadBalancer, port 80 to 5000)
-- applications/petapp-canary.yaml (Argo CD app, auto sync, prune, selfHeal, CreateNamespace)
-- rollouts/petapp-bluegreen/rollout.yaml (3 replicas, activeService, previewService, autoPromotionEnabled: false)
-- rollouts/petapp-bluegreen/service.yaml (active = LoadBalancer, preview = ClusterIP to save money)
-- applications/petapp-bluegreen.yaml (Argo CD app)
+**Part C: bad release, abort, fix Git**
 
-Images: jhansi977/petapp-backend:v1 (answers "Hello from Backend API") and :v2 ("Hello from Backend API v2"). v3 does not exist (used on purpose for the failure test).
+```bash
+sed -i 's#petapp-backend:v2#petapp-backend:v3#' rollouts/petapp-canary/rollout.yaml
+git add rollouts/petapp-canary/rollout.yaml
+git commit -m "release bad image v3 to canary rollout (abort demo)"
+git push
+kubectl argo rollouts abort petapp-canary -n petapp-canary
+git log --oneline -3
+git revert HEAD --no-edit
+git push
+grep "image:" rollouts/petapp-canary/rollout.yaml
+```
 
-## 3. Part A: rebuild the cluster and install the tools
+**Part D: blue/green**
 
-The cluster was deleted the night before to save cost, so I rebuilt it.
+```bash
+git add rollouts/petapp-bluegreen applications/petapp-bluegreen.yaml
+git commit -m "add petapp blue/green rollout, services and Argo CD app"
+git push
+kubectl apply -f applications/petapp-bluegreen.yaml
+kubectl argo rollouts get rollout petapp-bluegreen -n petapp-bluegreen --watch
+sed -i 's#petapp-backend:v1#petapp-backend:v2#' rollouts/petapp-bluegreen/rollout.yaml
+git add rollouts/petapp-bluegreen/rollout.yaml
+git commit -m "release v2 to blue/green rollout"
+git push
+```
 
-Terminal 2:
+**Part D: test preview, then promote**
 
-    git pull
-    aws sts get-caller-identity
-    eksctl get cluster --region ap-south-1
-    eksctl create cluster -f cluster/eksctl-cluster.yaml
-    kubectl get nodes
-    kubectl create namespace argocd
-    helm repo add argo https://argoproj.github.io/argo-helm
-    helm repo update
-    helm install argocd argo/argo-cd -n argocd
-    kubectl get pods -n argocd
+```bash
+URL2=$(kubectl get svc petapp-bluegreen-active -n petapp-bluegreen -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+for i in $(seq 1 10); do curl -s $URL2; echo; done | sort | uniq -c
+kubectl run curl-test --rm -it --image=curlimages/curl --restart=Never -n petapp-bluegreen -- curl -s http://petapp-bluegreen-preview
+kubectl argo rollouts promote petapp-bluegreen -n petapp-bluegreen
+for i in $(seq 1 10); do curl -s $URL2; echo; done | sort | uniq -c
+```
 
-Terminal 1 (keep it running, it reopens the port-forward if it drops):
+**Cleanup (so nothing costs money)**
 
-    while true; do kubectl port-forward svc/argocd-server -n argocd 8080:443; sleep 1; done
+```bash
+argocd app delete petapp-canary --cascade -y
+argocd app delete petapp-bluegreen --cascade -y
+eksctl delete cluster --name eks-argocd-gitops --region ap-south-1 --wait
+aws eks list-clusters --region ap-south-1
+aws elbv2 describe-load-balancers --region ap-south-1 --query 'LoadBalancers[].LoadBalancerName'
+aws ec2 describe-instances --region ap-south-1 --filters Name=instance-state-name,Values=running,pending --query 'Reservations[].Instances[].InstanceId'
+```
 
-Terminal 2: login and change the password.
+## Screenshots
 
-    kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d; echo
-    argocd login localhost:8080 --username admin --insecure
-    argocd account update-password
-    kubectl -n argocd delete secret argocd-initial-admin-secret
+> **How to read the screenshots:** 🟧 orange box = command, 🟥 red box = error, 🟩 green box = good result. Private text (email, account number, ticket keys) is blurred.
 
-Install Argo Rollouts (controller):
+![New cluster created (11 Dec).](../screenshots/step-08/01-rebuild-cluster.png)
 
-    helm install argo-rollouts argo/argo-rollouts -n argo-rollouts --create-namespace
-    kubectl get pods -n argo-rollouts
-    kubectl get crd | grep rollouts
+*New cluster created (11 Dec).*
 
-Result: 2 controller pods 1/1 Running, CRD rollouts.argoproj.io present.
+![Argo CD installed with Helm. 7 pods `Running`.](../screenshots/step-08/02-helm-install-argocd-pods.png)
 
-Install the plugin (the file was downloaded to /tmp):
+*Argo CD installed with Helm. 7 pods `Running`.*
 
-    curl -LO https://github.com/argoproj/argo-rollouts/releases/latest/download/kubectl-argo-rollouts-linux-amd64
-    chmod +x kubectl-argo-rollouts-linux-amd64
-    sudo mv kubectl-argo-rollouts-linux-amd64 /usr/local/bin/kubectl-argo-rollouts
+![Rollouts controller pods `Running` and the `rollouts.argoproj.io` CRD exists.](../screenshots/step-08/03-argo-rollouts-controller-and-crd.png)
 
-The sudo step failed (I do not remember my WSL password, see error 2). So I moved it to a folder that needs no sudo:
+*Rollouts controller pods `Running` and the `rollouts.argoproj.io` CRD exists.*
 
-    mkdir -p ~/.local/bin
-    mv /tmp/kubectl-argo-rollouts-linux-amd64 ~/.local/bin/kubectl-argo-rollouts
-    chmod +x ~/.local/bin/kubectl-argo-rollouts
-    export PATH=$HOME/.local/bin:$PATH
-    echo 'export PATH=$HOME/.local/bin:$PATH' >> ~/.bashrc
-    kubectl argo rollouts version
+![Plugin download, `chmod`, move to `~/.local/bin`.](../screenshots/step-08/04-install-rollouts-plugin.png)
 
-Result: v1.11.0.
+*Plugin download, `chmod`, move to `~/.local/bin`.*
 
-## 4. Part B: canary
+![Canary at step 1: the Rollout is `Paused` with 20% on the new version.](../screenshots/step-08/05-canary-release-paused.png)
 
-Create the files (rollout.yaml, service.yaml, applications/petapp-canary.yaml), push, then:
+*Canary at step 1: the Rollout is `Paused` with 20% on the new version.*
 
-    git add rollouts/petapp-canary applications/petapp-canary.yaml
-    git commit -m "EAG-10: add petapp canary rollout, service and Argo CD app"
-    git push
-    kubectl apply -f applications/petapp-canary.yaml
+![Argo CD shows `Suspended` while the Rollout waits.](../screenshots/step-08/06-argocd-canary-suspended.png)
 
-Live view (Terminal 3):
+*Argo CD shows `Suspended` while the Rollout waits.*
 
-    kubectl argo rollouts get rollout petapp-canary -n petapp-canary --watch
+![Traffic split (14 old : 6 new in 20 calls) and the promote command.](../screenshots/step-08/07-canary-traffic-split-and-promote.png)
 
-Result: Synced and Healthy, 5 pods on v1, Step 4/4 (commit 5f82d55).
+*Traffic split (14 old : 6 new in 20 calls) and the promote command.*
 
-Release v2:
+![After promote: `Healthy`, 5 of 5 pods on v2.](../screenshots/step-08/08-argocd-canary-healthy.png)
 
-    sed -i 's#petapp-backend:v1#petapp-backend:v2#' rollouts/petapp-canary/rollout.yaml
-    git add rollouts/petapp-canary/rollout.yaml
-    git commit -m "EAG-10: release petapp v2 to canary rollout"
-    git push
+*After promote: `Healthy`, 5 of 5 pods on v2.*
 
-Result (commit e831102): Paused at step 1/4, weight 20, 1 canary pod (v2) and 4 stable pods (v1). Argo CD health: Suspended.
+![Bad release `v3` is committed. Rollout shows `SetWeight` stuck.](../screenshots/step-08/09-bad-image-v3-commit.png)
 
-Check the split:
+*Bad release `v3` is committed. Rollout shows `SetWeight` stuck.*
 
-    URL=$(kubectl get svc petapp-canary -n petapp-canary -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
-    for i in $(seq 1 20); do curl -s $URL; echo; done | sort | uniq -c
+![New pods fail with `ImagePullBackOff`. The image tag does not exist.](../screenshots/step-08/10-imagepullbackoff.png)
 
-Result: 14 answers v1 and 6 answers v2 out of 20. Not exactly 1 in 5 because the load balancer picks pods at random.
+*New pods fail with `ImagePullBackOff`. The image tag does not exist.*
 
-Promote:
+![20 of 20 requests still answer v2. Old pods keep serving.](../screenshots/step-08/11-users-still-on-v2.png)
 
-    kubectl argo rollouts promote petapp-canary -n petapp-canary
+*20 of 20 requests still answer v2. Old pods keep serving.*
 
-Result: 60% (3 new, 2 old), wait 30 s, then 100%. Final: Healthy, image v2 (stable), 5 of 5 pods, 10 of 10 answers v2, Argo CD Synced and Healthy.
+![`kubectl argo rollouts abort`.](../screenshots/step-08/12-abort-rollout.png)
 
-## 5. Part C: bad release, abort and fix
+*`kubectl argo rollouts abort`.*
 
-Release a tag that does not exist:
+![Argo CD: `Degraded` (rollout aborted) but `Synced`, because Git still has the bad image.](../screenshots/step-08/13-argocd-degraded-but-synced.png)
 
-    sed -i 's#petapp-backend:v2#petapp-backend:v3#' rollouts/petapp-canary/rollout.yaml
-    git diff
-    git add rollouts/petapp-canary/rollout.yaml
-    git commit -m "EAG-10: release bad image v3 to canary rollout (abort demo)"
-    git push
+*Argo CD: `Degraded` (rollout aborted) but `Synced`, because Git still has the bad image.*
 
-Result (commit 87a6dae): canary pod ErrImagePull then ImagePullBackOff (0/1 ready), 4 stable pods Running. Status Progressing. 20 of 20 answers still v2. The bad pod never got traffic.
+![`git revert HEAD --no-edit` and push.](../screenshots/step-08/14-git-revert-fix.png)
 
-Abort:
+*`git revert HEAD --no-edit` and push.*
 
-    kubectl argo rollouts abort petapp-canary -n petapp-canary
+![Argo CD `Healthy` and `Synced` to the revert commit `6a5b366`.](../screenshots/step-08/15-argocd-healthy-after-revert.png)
 
-Result: canary scaled to 0, stable back to 5 pods, status Degraded (normal after abort). 10 of 10 answers v2. Argo CD showed Degraded but Synced, because Git still said v3.
+*Argo CD `Healthy` and `Synced` to the revert commit `6a5b366`.*
 
-Fix Git:
+![Blue/green app created. 3 pods on v1, `stable, active`.](../screenshots/step-08/16-bluegreen-created.png)
 
-    git log --oneline -3
-    git revert HEAD --no-edit
-    git push
-    grep "image:" rollouts/petapp-canary/rollout.yaml
+*Blue/green app created. 3 pods on v1, `stable, active`.*
 
-Result (revert commit 6a5b366): image back to v2, rollout Healthy (Step 4/4, weight 100), Argo CD Healthy and Synced.
+![Argo CD tree with two Services: `active` and `preview`.](../screenshots/step-08/17-active-and-preview-services.png)
 
-## 6. Part D: blue/green
+*Argo CD tree with two Services: `active` and `preview`.*
 
-Create rollouts/petapp-bluegreen/ (rollout.yaml at v1, service.yaml, applications/petapp-bluegreen.yaml), then:
+![Release v2 to blue/green (commit `b814296`).](../screenshots/step-08/18-release-v2-to-bluegreen.png)
 
-    git add rollouts/petapp-bluegreen applications/petapp-bluegreen.yaml
-    git commit -m "EAG-10: add petapp blue/green rollout, services and Argo CD app"
-    git push
-    kubectl apply -f applications/petapp-bluegreen.yaml
-    kubectl argo rollouts get rollout petapp-bluegreen -n petapp-bluegreen --watch
+*Release v2 to blue/green (commit `b814296`).*
 
-Result (commit 0396d10): Strategy BlueGreen, v1 stable and active, 3 of 3 pods, Healthy.
+![Preview Service answers v2. Active Service still answers v1.](../screenshots/step-08/19-preview-v2-active-v1.png)
 
-Release v2 (green):
+*Preview Service answers v2. Active Service still answers v1.*
 
-    sed -i 's#petapp-backend:v1#petapp-backend:v2#' rollouts/petapp-bluegreen/rollout.yaml
-    git diff rollouts/petapp-bluegreen/rollout.yaml
-    git add rollouts/petapp-bluegreen/rollout.yaml
-    git commit -m "EAG-10: release v2 to blue/green rollout"
-    git push
+![`promote`: active Service moves to v2.](../screenshots/step-08/20-promote-bluegreen.png)
 
-Result (commit b814296): 2 ReplicaSets. Old (v1) is stable and active. New (v2) is preview, 3 pods Running. Status Paused (BlueGreenPause). Argo CD: Suspended.
+*`promote`: active Service moves to v2.*
 
-Test both versions:
+![Final Argo CD tree: 3 pods on v2, old ReplicaSet scaled down.](../screenshots/step-08/21-argocd-tree-final.png)
 
-    URL2=$(kubectl get svc petapp-bluegreen-active -n petapp-bluegreen -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
-    for i in $(seq 1 10); do curl -s $URL2; echo; done | sort | uniq -c
-    kubectl run curl-test --rm -it --image=curlimages/curl --restart=Never -n petapp-bluegreen -- curl -s http://petapp-bluegreen-preview
+*Final Argo CD tree: 3 pods on v2, old ReplicaSet scaled down.*
 
-Result: users (active) got 10 of 10 "Hello from Backend API" (v1). Preview got "Hello from Backend API v2".
+![`argocd app delete --cascade -y` and pods `Terminating`.](../screenshots/step-08/22-cleanup-delete-apps.png)
 
-Promote:
+*`argocd app delete --cascade -y` and pods `Terminating`.*
 
-    kubectl argo rollouts promote petapp-bluegreen -n petapp-bluegreen
-    for i in $(seq 1 10); do curl -s $URL2; echo; done | sort | uniq -c
+![`eksctl delete cluster`, then clusters, load balancers and instances all return `[]`.](../screenshots/step-08/23-delete-cluster-and-check.png)
 
-Result: v2 became stable and active. Old v1 ReplicaSet ScaledDown after about 30 s. 10 of 10 answers v2. Argo CD Healthy and Synced.
+*`eksctl delete cluster`, then clusters, load balancers and instances all return `[]`.*
 
-## 7. Part E: cleanup (so nothing costs money)
+## Errors and how I fixed them
 
-Delete the apps first. This also removes the AWS load balancers.
+| Problem | How I found it | Fix |
+|---|---|---|
+| `unknown command "argo"` for kubectl | The Rollouts plugin was not installed yet. | Install it to `~/.local/bin` (no `sudo` needed) and add that folder to `PATH` in `~/.bashrc`. |
+| Second port-forward: `address already in use` on 8080 | One port-forward was already running. | Use the one that runs, or stop it first. |
+| Stray word `clear` typed into `applications/petapp-canary.yaml` | Shown as `M` in `git status`. | `git checkout -- applications/petapp-canary.yaml`. |
+| Bad image `v3`: `ImagePullBackOff` | `kubectl argo rollouts get rollout ... --watch` stuck at `SetWeight`; `kubectl describe pod` shows the image pull error. | Users were safe (20 of 20 on v2). Abort first, then fix Git. |
+| After abort Argo CD says `Degraded`, but `Synced` | `abort` changes only the cluster. Git still has `v3`. | `git revert HEAD --no-edit` and push. Argo CD sync reuses the old v2 ReplicaSet. |
+| Argo CD UI shows v3.6.6 here, earlier steps v3.6.4 | The new cluster installed a newer Helm chart. | No effect on the work. |
+| `couldn't attach to pod/curl-test` warning and glued output | Normal for `kubectl run --rm -it` with a short command. | Ignore. The `v2` answer is the proof. |
 
-    argocd login localhost:8080 --username admin --insecure
-    argocd app delete petapp-canary --cascade -y
-    argocd app delete petapp-bluegreen --cascade -y
-    kubectl get applications -n argocd
-    kubectl get pods -A | grep petapp
-    kubectl get svc -A | grep LoadBalancer
+## Result
 
-Result: all empty. Then stop the port-forward (Ctrl+C in Terminal 1) and delete the cluster:
-
-    eksctl delete cluster --name eks-argocd-gitops --region ap-south-1 --wait
-
-Result: "all cluster resources were deleted". Check AWS:
-
-    aws eks list-clusters --region ap-south-1
-    aws elbv2 describe-load-balancers --region ap-south-1 --query 'LoadBalancers[].LoadBalancerName'
-    aws ec2 describe-instances --region ap-south-1 --filters Name=instance-state-name,Values=running,pending --query 'Reservations[].Instances[].InstanceId'
-
-Result: clusters [], load balancers [], instances [].
-
-## 8. Errors and issues I faced
-
-1. unknown command "argo" for kubectl.
-   Cause: the kubectl argo rollouts plugin was not installed (the Helm chart only installs the controller).
-   Fix: download the plugin binary and put it in a folder on PATH.
-
-2. sudo password failed 3 times when installing the plugin.
-   Cause: I did not remember my WSL Ubuntu password.
-   Fix: press Ctrl+C, then install into ~/.local/bin (no sudo needed) and add it to PATH in ~/.bashrc.
-
-3. Lost my terminals after opening a new VS Code terminal by mistake.
-   Fix: use the terminal list in the terminal panel to switch, or open 3 fresh terminals. Terminal 1 = port-forward, Terminal 2 = commands, Terminal 3 = live rollout view.
-
-4. Argo CD showed Suspended during a canary pause.
-   Cause: a paused Rollout is waiting on purpose. Not an error. Promote to continue.
-
-5. Argo CD showed Degraded after abort, but Synced.
-   Cause: abort only changes the cluster. Git still had the bad image v3. Fix: git revert so Git matches what is running.
-
-6. The word "clear" got typed into applications/petapp-canary.yaml. git status showed M (modified) and git diff showed "clearapiVersion".
-   Fix: git checkout -- applications/petapp-canary.yaml. It was never committed.
-
-7. The preview test showed a warning: "couldn't attach to pod/curl-test, falling back to streaming logs".
-   Cause: harmless, just how the temporary pod prints its answer. The answer v2 was correct.
-
-8. Argo CD port-forward drops now and then.
-   Fix: run it in a loop (Terminal 1) so it restarts itself.
-
-9. Checks right after git push can show the old state.
-   Cause: Argo CD checks Git about every 3 minutes. Press REFRESH to force it.
-
-## 9. What I learned
-
-- Canary: small steps, pause, promote. Users are protected by the pods that are not ready.
-- Abort stops the release but does not touch Git. Always fix Git too (git revert).
-- Blue/green: test the new version in private (preview), then switch all users with one promote.
-- Delete the Argo CD apps before the cluster, or AWS load balancers can stay and cost money.
-
-## 10. Screenshots (in screenshots/)
-
-Screenshots are saved on my computer. I will add them when I build my portfolio.
+Canary and blue/green both worked. A bad release was stopped with no user impact and fixed in Git. Cluster and AWS resources were deleted. Cost: zero.

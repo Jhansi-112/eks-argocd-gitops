@@ -1,36 +1,28 @@
-# Step 7: Promote an image tag (dev, staging, prod)
+# Step 7: Promote an image with Pull Requests
 
-Jira: EAG-9
-Project: eks-argocd-gitops
-Date: 10-12-2026
+[← Back to README](../README.md) · [Architecture](architecture.md) · [Troubleshooting](troubleshooting.md)
 
-## 1. Goal
-Release a new version (v2) of petapp through the 3 environments, in order:
-1. Build and push image v2.
-2. Promote to dev, then staging, then prod.
-3. Every change goes through a Pull Request (PR).
-4. Dev and staging deploy by themselves. Prod needs a manual sync.
+**Goal:** Release v2 the GitOps way: dev first, then staging, then prod. Every move is a Pull Request.
 
-## 2. Theory (plain words)
-- **Promotion** means moving the same new version through the environments in order, with a check at each stage.
-- The image tag is one line in each overlay: `newTag: v1`. To release v2, I change that line in Git. Argo CD does the rest.
-- **Why a Pull Request?** Someone can review the change. GitHub keeps the history (who, when, why). A bad release can be undone with `git revert`. Nobody changes prod directly.
-- **Why a fixed tag (v2) and not "latest"?** Git shows exactly which version runs in each environment.
-- **Two gates for prod:** (1) a PR is merged by a person, (2) a person clicks Sync in Argo CD.
-- **Rolling update:** Kubernetes starts new pods and stops old pods one by one, so the app stays up.
+## What I did (workflow)
 
-## 3. What I did
+1. Build image v2. The app source was not on my laptop, so I read it from the v1 image with `docker inspect` and `docker run`, then built v2 `FROM` v1.
+2. Test v2 locally, push it to Docker Hub, add `app/` to Git.
+3. PR #1: change `newTag` to v2 in the dev overlay. PR #2: staging. PR #3: prod.
+4. After each merge, Argo CD updates that environment (rolling update). Prod stays `OutOfSync` until I press Sync.
 
-### 7.1 Find the app and build v2
-The petapp source code was not on my computer (search found nothing), so I read it from the image:
+## Commands (in order)
+
+**Read the old app from the image**
+
 ```bash
 grep -rl "Hello from Backend API" ~/projects --include=*.py 2>/dev/null
 docker inspect jhansi977/petapp-backend:v1 --format 'Workdir: {{.Config.WorkingDir}} | Entrypoint: {{.Config.Entrypoint}} | Cmd: {{.Config.Cmd}}'
 docker run --rm --entrypoint sh jhansi977/petapp-backend:v1 -c "pwd; ls -la; head -40 *.py"
 ```
-Result: the app is `/app/app.py` (Flask, 178 bytes). It returns `Hello from Backend API` on port 5000. It starts with `python /app/app.py`.
 
-I made a new folder `app/` in my repo:
+**Build and test v2**
+
 ```bash
 mkdir -p app
 cat > app/app.py <<'EOF'
@@ -48,113 +40,87 @@ cat > app/Dockerfile <<'EOF'
 FROM jhansi977/petapp-backend:v1
 COPY app.py /app/app.py
 EOF
-```
-The Dockerfile starts from the v1 image (Flask is already inside) and replaces only `app.py`. The page text now says v2.
-
-```bash
 docker build -t jhansi977/petapp-backend:v2 app/
 docker run --rm -d -p 5001:5000 --name petapp-test jhansi977/petapp-backend:v2
 sleep 3
 curl http://localhost:5001
 docker rm -f petapp-test
 ```
-Result: `Hello from Backend API v2`. I used port 5001 so it did not clash with the Argo CD port-forward on 8080.
 
-### 7.2 Push v2 and save the source
+**Push the image and the source**
+
 ```bash
 docker push jhansi977/petapp-backend:v2
 git add app/
-git commit -m "EAG-9: add petapp v2 source (Dockerfile and app.py)"
+git commit -m "add petapp v2 source (Dockerfile and app.py)"
 git push
 ```
-Result: v2 pushed (digest sha256:5e366d9a...). Only 3 new layers were uploaded, the rest already existed.
 
-### 7.3 Promote to dev (PR #1)
+**Promotion branch (dev). Same for staging and prod.**
+
 ```bash
 git checkout -b promote-dev-v2
 sed -i 's/newTag: v1/newTag: v2/' kustomize/petapp/overlays/dev/kustomization.yaml
 git diff
 git add kustomize/petapp/overlays/dev/kustomization.yaml
-git commit -m "EAG-9: promote petapp v2 to dev"
+git commit -m "promote petapp v2 to dev"
 git push -u origin promote-dev-v2
-```
-Then on GitHub: Create pull request, Merge pull request, Confirm merge (PR #1, commit ea396ec).
-```bash
+# open Pull Request on GitHub, review, merge
 git checkout main
 git pull
 ```
-Result: dev ran v2 (new pod). Dev synced by itself, nobody clicked Sync. Staging and prod were still v1.
-Check from the terminal:
+
+**Check each environment**
+
 ```bash
 for e in dev staging prod; do echo -n "$e: "; kubectl get deployment petapp-backend -n petapp-$e -o jsonpath='{.spec.template.spec.containers[0].image}'; echo; done
 for e in dev staging prod; do echo -n "$e: "; curl -s http://$(kubectl get svc petapp-backend -n petapp-$e -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'); echo; done
-```
-Pages: dev `Hello from Backend API v2`, staging and prod `Hello from Backend API`.
-
-### 7.4 Promote to staging (PR #2)
-Same steps, with branch `promote-staging-v2` and the file `kustomize/petapp/overlays/staging/kustomization.yaml`. Commit message: `EAG-9: promote petapp v2 to staging`.
-Result: staging ran v2 by itself. Both pods were replaced (rolling update, 2 pods Running). Prod was still v1.
-
-### 7.5 Promote to prod (PR #3) and manual sync
-Same steps, with branch `promote-prod-v2` and the file `kustomize/petapp/overlays/prod/kustomization.yaml`. Commit message: `EAG-9: promote petapp v2 to prod` (PR #3, merge commit 752aeba).
-```bash
-git checkout main
-git pull
 kubectl get applications -n argocd
 ```
-Result after the merge: `petapp-prod` OutOfSync, Healthy. Prod still ran v1, because prod is manual. Git said v2, the cluster said v1.
 
-Then I synced by hand in Argo CD (APP DIFF, then SYNC, SYNCHRONIZE). The same can be done with `argocd app diff petapp-prod` and `argocd app sync petapp-prod`.
+## Screenshots
 
-Final check:
-```bash
-kubectl get applications -n argocd
-kubectl get pods -n petapp-prod
-for e in dev staging prod; do echo -n "$e: "; curl -s http://$(kubectl get svc petapp-backend -n petapp-$e -o jsonpath='{.status.loadBalancer.ingress[0].hostname}'); echo; done
-```
-Result: all 3 apps Synced and Healthy. Prod: 3 pods Running (new). All 3 pages say `Hello from Backend API v2`.
+> **How to read the screenshots:** 🟧 orange box = command, 🟥 red box = error, 🟩 green box = good result. Private text (email, account number, ticket keys) is blurred.
 
-## 4. Errors and troubleshooting
+![Reading the v1 app source from the image.](../screenshots/step-07/01-read-app-source-from-image.png)
 
-| # | Problem | Cause | Fix |
-|---|---------|-------|-----|
-| 1 | Search for the app source found nothing | The Flask source was never on this computer, only inside the Docker image | Read the app from the image with `docker run --rm --entrypoint sh ... -c "ls; head -40 *.py"`, then built v2 from the v1 image with a 2-line Dockerfile. |
-| 2 | I opened GitHub "Compare changes" and saw no PR | The PR for prod already existed (#3) | Opened the PR directly: `https://github.com/Jhansi-112/eks-argocd-gitops/pull/3`. |
-| 3 | Red X next to commits on `main` | SonarCloud scans the trainer's copied code | Not related to the promotion. Decide at the end whether to switch it off. |
-| 4 | After the prod merge, prod did not change | Prod is manual by design | Synced by hand in Argo CD. |
-| 5 | Dev did not change right after the merge | Argo CD checks Git about every 3 minutes | Pressed REFRESH on the app, or waited. |
+*Reading the v1 app source from the image.*
 
-## 5. Useful commands
-```bash
-docker build -t jhansi977/petapp-backend:v2 app/
-docker push jhansi977/petapp-backend:v2
-git checkout -b promote-<env>-v2
-sed -i 's/newTag: v1/newTag: v2/' kustomize/petapp/overlays/<env>/kustomization.yaml
-kubectl get applications -n argocd
-for e in dev staging prod; do echo -n "$e: "; kubectl get deployment petapp-backend -n petapp-$e -o jsonpath='{.spec.template.spec.containers[0].image}'; echo; done
-argocd app diff petapp-prod
-argocd app sync petapp-prod
-```
+![Build v2, local test returns `Hello from Backend API v2`, `docker push`.](../screenshots/step-07/02-build-test-push-v2.png)
 
-## 6. What I learned
-- Releasing means changing one line (`newTag`) in Git. Argo CD does the deployment.
-- The same image moves dev, then staging, then prod. A problem is found in dev or staging before real users see it.
-- A Pull Request gives review and history for every release.
-- Prod has two gates: a merged PR and a manual sync. After the merge, prod showed OutOfSync and kept running v1 until I synced.
-- A rollback is a `git revert` of the PR, then a sync (theory, I did not need it).
-- Kubernetes replaces pods one by one (rolling update), so the app keeps answering.
-- A fixed image tag (v2) shows exactly what runs in each environment.
-- A real team would protect the `main` branch (GitHub shows a banner for this). I did not set it up.
+*Build v2, local test returns `Hello from Backend API v2`, `docker push`.*
 
-## 7. Screenshots
-- screenshots/step-07-docker-hub-tags-v1-v2.png
-- screenshots/step-07-pr1-dev-merged.png
-- screenshots/step-07-dev-v2-staging-prod-old.png
-- screenshots/step-07-pr2-staging-merged.png
-- screenshots/step-07-pr3-prod-merged.png
-- screenshots/step-07-prod-outofsync.png
-- screenshots/step-07-prod-diff-and-sync.png
-- screenshots/step-07-all-three-v2.png
+![Branch `promote-dev-v2`, change the tag, push.](../screenshots/step-07/03-promote-dev-branch-and-push.png)
 
-## 8. Result
-Image v2 was released to dev, then staging, then prod, with one Pull Request per environment. Dev and staging deployed by themselves. Prod waited for a manual sync. All 3 environments now run `jhansi977/petapp-backend:v2` and show `Hello from Backend API v2`.
+*Branch `promote-dev-v2`, change the tag, push.*
+
+![After the merge: image tag per environment.](../screenshots/step-07/04-after-merge-check-images.png)
+
+*After the merge: image tag per environment.*
+
+![Prod is `OutOfSync` after the merge. Dev and staging are already on v2.](../screenshots/step-07/05-prod-outofsync-after-merge.png)
+
+*Prod is `OutOfSync` after the merge. Dev and staging are already on v2.*
+
+![Prod sync and the final check.](../screenshots/step-07/06-prod-sync-and-final-check.png)
+
+*Prod sync and the final check.*
+
+![Argo CD UI: prod `Synced` to the prod merge commit.](../screenshots/step-07/07-prod-synced-to-merge-commit.png)
+
+*Argo CD UI: prod `Synced` to the prod merge commit.*
+
+## Errors and how I fixed them
+
+| Problem | How I found it | Fix |
+|---|---|---|
+| App source not on my laptop | Only the image had it. | Read it with `docker inspect` and `docker run`, then built v2 `FROM` v1. |
+| Output glued to the container name in the terminal | `curl` output has no newline. | Display issue only, not an error. |
+| PR compare page confusing | GitHub shows nothing to compare if the branch has no new commit. | Push the commit first, then open the PR. |
+| Prod stayed on v1 after merge | Prod is manual by design. | The first Sync in the UI did the real rollout. Later CLI `argocd app diff` and `sync` changed nothing. |
+
+## Result
+
+v1 to v2 went dev, then staging, then prod, each with a reviewed PR. Git history shows who changed what and when.
+
+**Next:** [Step 8](step-08-image-promotion.md)
